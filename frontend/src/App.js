@@ -1,4 +1,4 @@
-// ===== BHARAT TERMINAL – SUPER APP (FINAL CTO VERSION) =====
+// ===== BHARAT TERMINAL – SUPER APP (STABLE CTO VERSION) =====
 
 import React, { useState } from "react";
 import { runScreener, getChart } from "./api";
@@ -6,7 +6,6 @@ import StockChart from "./StockChart";
 
 function App() {
 
-  // ===== STATE =====
   const [activeModule, setActiveModule] = useState("screener");
 
   const [allData, setAllData] = useState([]);
@@ -28,6 +27,10 @@ function App() {
 
   const [chartData, setChartData] = useState([]);
 
+  const [portfolio, setPortfolio] = useState([]);
+  const [quantity, setQuantity] = useState("");
+  const [buyPrice, setBuyPrice] = useState("");
+
   // ===== API CALL =====
   const handleClick = async () => {
     try {
@@ -37,7 +40,7 @@ function App() {
       const filters = { minRoe, maxPe, minGrowth, minScore };
       const res = await runScreener(filters);
 
-      const list = res.data.data || res.data;
+      const list = res.data.data || res.data || [];
 
       setAllData(list);
       setData(list);
@@ -118,11 +121,29 @@ function App() {
       });
 
       const data = await res.json();
-      setCompareResult(data.result);
+
+      // ✅ FIX: backend may return direct object
+      setCompareResult(data.result || data);
 
     } catch (err) {
       alert("Compare API error");
     }
+  };
+
+  // ===== PORTFOLIO ADD =====
+  const addToPortfolio = () => {
+    if (!selected || !quantity || !buyPrice) return;
+
+    const item = {
+      symbol: selected.symbol,
+      quantity: Number(quantity),
+      buyPrice: Number(buyPrice),
+      currentPrice: selected.price || 100
+    };
+
+    setPortfolio([...portfolio, item]);
+    setQuantity("");
+    setBuyPrice("");
   };
 
   return (
@@ -197,13 +218,18 @@ function App() {
               </thead>
 
               <tbody>
-                {data.map((s, i) => (
+                {data && data.length > 0 ? data.map((s, i) => (
                   <tr key={i}
                     onClick={async () => {
                       setSelected(s);
-                      const res = await getChart(s.symbol);
-                      setChartData(res.data.data);
+                      try {
+                        const res = await getChart(s.symbol);
+                        setChartData(res.data.data || []);
+                      } catch {
+                        setChartData([]);
+                      }
                     }}
+                    style={{ cursor: "pointer" }}
                   >
                     <td>{s.symbol}</td>
                     <td>{s.roe}%</td>
@@ -214,7 +240,9 @@ function App() {
                       {getRecommendation(s).text}
                     </td>
                   </tr>
-                ))}
+                )) : (
+                  <tr><td colSpan="6">No Data</td></tr>
+                )}
               </tbody>
             </table>
 
@@ -238,6 +266,22 @@ function App() {
 
                 <h4>Price Trend 📈</h4>
                 <StockChart data={chartData} />
+
+                <h4>Add to Portfolio</h4>
+                <input placeholder="Qty" value={quantity} onChange={e => setQuantity(e.target.value)} />
+                <input placeholder="Buy Price" value={buyPrice} onChange={e => setBuyPrice(e.target.value)} />
+                <button onClick={addToPortfolio}>Add</button>
+              </div>
+            )}
+
+            {portfolio.length > 0 && (
+              <div style={{ marginTop: 20 }}>
+                <h3>Portfolio</h3>
+                {portfolio.map((p, i) => (
+                  <div key={i}>
+                    {p.symbol} | Qty: {p.quantity} | Buy: {p.buyPrice}
+                  </div>
+                ))}
               </div>
             )}
           </>
